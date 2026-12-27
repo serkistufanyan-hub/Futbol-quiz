@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMIGI FUTBOLUNU SIKERIN</title>
+  <style>
+    :root {
+      --bg:#0b132b; --card:rgba(28,37,65,.88); --accent:#3a86ff; --ok:#2ec4b6;
+      --no:#ff595e; --warn:#ffb703; --hard:#e63946; --text:#f8f9fa; --muted:#c4d1e8;
+      --t1:#3a86ff; --t2:#ff006e;
+    }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body {
+      margin:0; min-height:100vh; display:grid; place-items:center;
+      background:var(--bg); color:var(--text); padding:16px; position:relative; overflow-x:hidden;
+    }
+    .bg-layer {
+      position:fixed; inset:0; z-index:-2;
+      background-size:cover; background-position:center;
+      filter:blur(3px) saturate(1.1); transform:scale(1.04);
+      transition:background-image .5s ease;
+    }
+    .bg-scrim {
+      position:fixed; inset:0; z-index:-1;
+      background:linear-gradient(180deg, rgba(11,19,43,.72) 0%, rgba(11,19,43,.88) 100%);
+    }
+    .bg-tag {
+      position:fixed; right:14px; bottom:12px; z-index:1;
+      background:rgba(11,19,43,.75); border:1px solid rgba(255,255,255,.18);
+      color:var(--muted); padding:6px 12px; border-radius:999px; font-size:12px; font-weight:700;
+      backdrop-filter:blur(6px);
+    }
+    .app {
+      width:100%; max-width:760px; background:var(--card); backdrop-filter:blur(10px);
+      border:1px solid rgba(255,255,255,.12); border-radius:16px; padding:24px;
+      box-shadow:0 20px 50px rgba(0,0,0,.45);
+    }
+    .scoreboard { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+    .team { background:rgba(255,255,255,.06); border:2px solid transparent; border-radius:12px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; font-weight:700; transition:.2s; }
+    .team.active-0 { border-color:var(--t1); background:rgba(58,134,255,.2); }
+    .team.active-1 { border-color:var(--t2); background:rgba(255,0,110,.2); }
+    .team-score { font-size:20px; }
+    .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px; font-weight:700; }
+    .pill { background:rgba(255,255,255,.12); padding:6px 12px; border-radius:999px; font-size:13px; }
+    .easy { background:rgba(46,196,182,.22); color:#6fffe9; }
+    .med { background:rgba(255,183,3,.22); color:#ffd166; }
+    .hard { background:rgba(230,57,70,.28); color:#ff8fa3; }
+    h1 { margin:0 0 8px; font-size:26px; text-align:center; letter-spacing:.4px; }
+    .sub { color:var(--muted); text-align:center; margin:0 0 22px; }
+    .team-inputs { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px; }
+    .team-inputs input { width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.22); background:rgba(11,19,43,.55); color:var(--text); font-size:15px; font-weight:600; text-align:center; }
+    .modes { display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); }
+    .mode-btn { background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.16); padding:20px 16px; border-radius:14px; color:var(--text); cursor:pointer; text-align:center; transition:.15s; }
+    .mode-btn:hover { background:var(--accent); transform:translateY(-2px); border-color:transparent; }
+    .mode-title { font-size:18px; font-weight:700; margin-bottom:6px; }
+    .mode-desc { font-size:13px; color:rgba(255,255,255,.85); }
+    .q { font-size:20px; line-height:1.45; margin:16px 0 20px; }
+    .opts { display:grid; gap:10px; }
+    button { border:0; border-radius:12px; padding:14px 16px; font-size:16px; font-weight:600; cursor:pointer; color:var(--text); background:rgba(255,255,255,.14); text-align:left; transition:.15s; }
+    button:hover:not(:disabled) { background:var(--accent); transform:translateY(-1px); }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    button.ok { background:var(--ok); color:#062825; opacity:1; }
+    button.no { background:var(--no); opacity:1; }
+    .banner { margin-top:14px; padding:14px 16px; border-radius:12px; font-weight:900; letter-spacing:.5px; text-align:center; font-size:20px; }
+    .banner.ok { background:rgba(46,196,182,.24); color:#72efdd; border:1px solid var(--ok); }
+    .banner.no { background:rgba(255,89,94,.24); color:#ff9aa2; border:1px solid var(--no); }
+    .banner.perfect { background:rgba(255,183,3,.24); color:#ffe66d; border:1px solid var(--warn); font-size:24px; }
+    .controls { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; justify-content:space-between; }
+    .ghost { background:rgba(11,19,43,.45); border:1px solid rgba(255,255,255,.26); text-align:center; padding:10px 14px; font-size:14px; }
+    .center { text-align:center; }
+  </style>
+</head>
+<body>
+  <div class="bg-layer" id="bgLayer"></div>
+  <div class="bg-scrim"></div>
+  <div class="bg-tag" id="bgTag">Fon: Çorum</div>
+
+  <div class="app" id="app"></div>
+  <script>
+    const BACKGROUNDS = [
+      {
+        label: "Çorum",
+        url: "https://commons.wikimedia.org/wiki/Special:FilePath/%C3%87orum_Saat_Kulesi.jpg"
+      },
+      {
+        label: "Osmancık",
+        url: "https://commons.wikimedia.org/wiki/Special:FilePath/Osmanc%C4%B1k_Kalesi.jpg"
+      },
+      {
+        label: "Kargı",
+        url: "https://commons.wikimedia.org/wiki/Special:FilePath/Karg%C4%B1,_%C3%87orum_province,_Turkey.jpg"
+      }
+    ];
+
+    const QUIZZES = {
+      superlig: {
+        title: "Süper Lig Quiz (2025-26)",
+        desc: "2 Çok Kolay • 2 Orta • 6 Çok Zor (Maks 100)",
+        questions: [
+          { d:"Çok Kolay", pts:5, q: "Süper Lig maçlarını 2025-26 sezonunda yayınlayan kuruluş hangisidir?", o: ["TRT Spor", "beIN SPORTS", "Exxen", "S Sport"], a: 1 },
+          { d:"Çok Kolay", pts:5, q: "Türkiye'de 'Dört Büyükler' olarak bilinen takımlardan biri değildir?", o: ["Galatasaray", "Fenerbahçe", "Bursaspor", "Trabzonspor"], a: 2 },
+          { d:"Orta", pts:5, q: "2025-26 Trendyol Süper Lig sezonunda ligdeki takım sayısı kaça düşürüldü?", o: ["16", "18", "19", "20"], a: 1 },
+          { d:"Orta", pts:5, q: "Süper Lig tarihinde bir sezonda 102 puan toplayarak rekor kıran takım hangisidir?", o: ["Beşiktaş", "Fenerbahçe", "Galatasaray", "Trabzonspor"], a: 2 },
+          { d:"Çok Zor", pts:13, q: "Süper Lig tarihinde bir sezonda en az gol yiyerek (14 gol) şampiyon olan takım ve sezon hangisidir?", o: ["Galatasaray (1987-88)", "Fenerbahçe (1969-70)", "Trabzonspor (1978-79)", "Beşiktaş (1991-92)"], a: 1 },
+          { d:"Çok Zor", pts:13, q: "Süper Lig'de 3 farklı takımla gol kralı olan tek futbolcu kimdir?", o: ["Tanju Çolak", "Hakan Şükür", "Burak Yılmaz", "Aykut Kocaman"], a: 0 },
+          { d:"Çok Zor", pts:13, q: "Süper Lig tarihinde üst üste en fazla maçta gol atan yabancı futbolcu rekoru kime aittir?", o: ["Alex de Souza", "Mario Jardel", "Bafetimbi Gomis", "Mbaye Diagne"], a: 1 },
+          { d:"Çok Zor", pts:13, q: "1996-97 sezonunda Galatasaray formasıyla ligde en fazla gol atan yabancı olmayan (Türk) oyuncu kimdi?", o: ["Arif Erdem", "Hakan Şükür", "Okan Buruk", "Suat Kaya"], a: 1 },
+          { d:"Çok Zor", pts:13, q: "Süper Lig'de en genç yaşta gol atan futbolcu rekoru kime aittir?", o: ["Emre Belözoğlu", "Batuhan Karadeniz", "Arda Güler", "Enes Ünal"], a: 3 },
+          { d:"Çok Zor", pts:15, q: "Beşiktaş'ın 1991-92 namağlup şampiyonluğunda teknik direktörü kimdi?", o: ["Mircea Lucescu", "Gordon Milne", "John Toshack", "Christoph Daum"], a: 1 }
+        ]
+      },
+      avrupa: {
+        title: "Avrupa Futbolu",
+        desc: "2 Çok Kolay • 2 Orta • 6 Çok Zor (Maks 100)",
+        questions: [
+          { d:"Çok Kolay", pts:5, q: "UEFA Şampiyonlar Ligi'ni en çok kazanan kulüp hangisidir?", o: ["Milan", "Liverpool", "Real Madrid", "Bayern Münih"], a: 2 },
+          { d:"Çok Kolay", pts:5, q: "İspanya'daki 'El Clásico' derbisi hangi iki takım arasında oynanır?", o: ["Real Madrid - Atlético Madrid", "Barcelona - Real Madrid", "Sevilla - Real Betis", "Milan - Inter"], a: 1 },
+          { d:"Orta", pts:5, q: "Şampiyonlar Ligi'nin 'Lig Aşaması' formatında her takım ilk turda kaç maç oynar?", o: ["6", "8", "10", "12"], a: 1 },
+          { d:"Orta", pts:5, q: "2023-24 sezonunda Bundesliga'da hiç yenilmeden şampiyon olan takım hangisidir?", o: ["Stuttgart", "RB Leipzig", "Bayer Leverkusen", "Wolfsburg"], a: 2 },
+          { d:"Çok Zor", pts:13, q: "Şampiyonlar Ligi tarihinde (eleme hariç) gol atan en genç oyuncu kimdir?", o: ["Lamine Yamal", "Ansu Fati", "Bojan Krkić", "Warren Zaïre-Emery"], a: 1 },
+          { d:"Çok Zor", pts:13, q: "1999 Şampiyonlar Ligi finalinde Manchester United'ın Bayern Münih'e attığı galibiyet golünün sahibi kimdir?", o: ["Teddy Sheringham", "Ole Gunnar Solskjær", "Dwight Yorke", "Andy Cole"], a: 1 },
+          { d:"Çok Zor", pts:13, q: "Avrupa Kupaları tarihinde bir kulüple 3 farklı teknik direktörlük döneminde Şampiyonlar Ligi kazanan isim kimdir?", o: ["Carlo Ancelotti", "Zinedine Zidane", "Bob Paisley", "Hiçbiri (en fazla 3 kez farklı/aynı)"], a: 3 },
+          { d:"Çok Zor", pts:13, q: "Premier Lig tarihinde bir sezonda en az puan toplayarak (11 puan) küme düşen takım hangisidir?", o: ["Sunderland", "Derby County", "Huddersfield", "Sheffield United"], a: 1 },
+          { d:"Çok Zor", pts:13, q: "Serie A tarihinde bir sezonda 36 gol atarak rekoru paylaşan iki isim kimdir?", o: ["Higuaín & Immobile", "Totti & Batistuta", "Shevchenko & Inzaghi", "Ronaldo & Ibrahimović"], a: 0 },
+          { d:"Çok Zor", pts:15, q: "UEFA Avrupa Ligi'ni (eski adıyla UEFA Kupası) 1995-96 sezonunda hangi takım kazanmıştır?", o: ["Ajax", "Bayern Münih", "Inter", "Borussia Dortmund"], a: 1 }
+        ]
+      },
+      milli: {
+        title: "Milli Takımlar",
+        desc: "2 Çok Kolay • 2 Orta • 6 Çok Zor (Maks 100)",
+        questions: [
+          { d:"Çok Kolay", pts:5, q: "FIFA Dünya Kupası'nı 5 kez kazanarak rekoru elinde bulunduran ülke hangisidir?", o: ["Almanya", "İtalya", "Brezilya", "Arjantin"], a: 2 },
+          { d:"Çok Kolay", pts:5, q: "EURO 2024 finalinde İngiltere'yi yenerek şampiyon olan ülke hangisidir?", o: ["Fransa", "İspanya", "Portekiz", "Hollanda"], a: 1 },
+          { d:"Orta", pts:5, q: "2026 FIFA Dünya Kupası'nda ilk kez toplam kaç milli takım yer almaktadır?", o: ["32", "40", "48", "64"], a: 2 },
+          { d:"Orta", pts:5, q: "Türkiye A Milli Takımı 2002 Dünya Kupası üçüncülük maçında hangi ülkeyi 3-2 yenmiştir?", o: ["Japonya", "Güney Kore", "Senegal", "Almanya"], a: 1 },
+          { d:"Çok Zor", pts:13, q: "Dünya Kupası tarihinde tek bir maçta 5 gol atan tek futbolcu kimdir?", o: ["Miroslav Klose", "Oleg Salenko", "Just Fontaine", "Eusébio"], a: 1 },
+          { d:"Çok Zor", pts:13, q: "1992 Avrupa Futbol Şampiyonası'na turnuvadan son anda davet edilip şampiyon olan ülke hangisidir?", o: ["Yunanistan", "Danimarka", "İsveç", "Çekoslovakya"], a: 1 },
+          { d:"Çok Zor", pts:13, q: "Dünya Kupası tarihinde en hızlı golü (11. saniye) hangi futbolcu, hangi takıma karşı atmıştır?", o: ["Hakan Şükür - Güney Kore", "Clint Dempsey - Gana", "Václav Mašek - Meksika", "Bryan Robson - Fransa"], a: 0 },
+          { d:"Çok Zor", pts:13, q: "Copa América tarihinin en fazla şampiyon olan iki ülkesi hangileridir?", o: ["Brezilya & Arjantin", "Arjantin & Uruguay", "Uruguay & Brezilya", "Şili & Arjantin"], a: 1 },
+          { d:"Çok Zor", pts:13, q: "EURO 2004 finalinde Yunanistan'ın Portekiz'i 1-0 yendiği maçta galibiyet golünü kim atmıştır?", o: ["Angelos Charisteas", "Theodoros Zagorakis", "Angelos Basinas", "Traianos Dellas"], a: 0 },
+          { d:"Çok Zor", pts:15, q: "Dünya Kupası'nda hem futbolcu hem de teknik direktör olarak şampiyonluk yaşayan ilk isim kimdir?", o: ["Franz Beckenbauer", "Mário Zagallo", "Didier Deschamps", "Rudi Völler"], a: 1 }
+        ]
+      }
+    };
+
+    let currentMode = null, questions = [], idx = 0, locked = false, timer = null, left = 20;
+    let teams = ["1. Takım", "2. Takım"], scores = [0, 0], correctCounts = [0, 0], used50 = [false, false], turn = 0;
+    let lastBanner = null;
+    let soundOn = true;
+    let audioCtx = null;
+    const app = document.getElementById("app");
+    const bgLayer = document.getElementById("bgLayer");
+    const bgTag = document.getElementById("bgTag");
+
+    function setBackground(index) {
+      const bg = BACKGROUNDS[index % BACKGROUNDS.length];
+      bgLayer.style.backgroundImage = `url("${bg.url}")`;
+      bgTag.textContent = `Fon: ${bg.label}`;
+    }
+
+    function playSound(type) {
+      if (!soundOn) return;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+      if (type === "ok") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.09);
+        osc.frequency.setValueAtTime(783.99, now + 0.18);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      } else {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.linearRampToValueAtTime(140, now + 0.25);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      }
+    }
+
+    function showHome() {
+      clearInterval(timer);
+      currentMode = null;
+      lastBanner = null;
+      setBackground(0);
+      app.innerHTML = `
+        <h1>⚽ AMIGI FUTBOLUNU SIKERIN</h1>
+        <p class="sub">2 Takım • Sıralı Oyun • Sesli • Maks. 100 Puan • Çorum / Osmancık / Kargı Fon</p>
+        <div class="team-inputs">
+          <input id="t0" value="${teams[0]}" placeholder="1. Takım Adı" oninput="teams[0]=this.value||'1. Takım'" />
+          <input id="t1" value="${teams[1]}" placeholder="2. Takım Adı" oninput="teams[1]=this.value||'2. Takım'" />
+        </div>
+        <div class="modes">
+          ${Object.entries(QUIZZES).map(([key, m]) => `
+            <div class="mode-btn" onclick="startMode('${key}')">
+              <div class="mode-title">${m.title}</div>
+              <div class="mode-desc">${m.desc}</div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function startMode(key) {
+      currentMode = QUIZZES[key];
+      questions = [...currentMode.questions];
+      idx = 0; scores = [0, 0]; correctCounts = [0, 0]; used50 = [false, false]; turn = 0; locked = false; lastBanner = null;
+      startTimer();
+    }
+
+    function startTimer() {
+      clearInterval(timer);
+      left = questions[idx].pts >= 13 ? 25 : 15;
+      lastBanner = null;
+      setBackground(idx);
+      render();
+      timer = setInterval(() => {
+        left--;
+        const t = document.getElementById("timer");
+        if (t) t.textContent = `⏱ ${left}s`;
+        if (left <= 0) { clearInterval(timer); reveal(-1); }
+      }, 1000);
+    }
+
+    function reveal(choice) {
+      if (locked) return;
+      locked = true;
+      clearInterval(timer);
+      const item = questions[idx];
+      if (choice === item.a) {
+        scores[turn] += item.pts;
+        correctCounts[turn] += 1;
+        lastBanner = { type: "ok", text: "BEK EY VALLAY" };
+        playSound("ok");
+      } else {
+        lastBanner = { type: "no", text: "SALLAMA TAŞŞAK SİKİNİN FERİ YOK" };
+        playSound("no");
+      }
+      const sEl = document.getElementById(`score-${turn}`);
+      if (sEl) sEl.textContent = scores[turn];
+      const btns = [...document.querySelectorAll(".opt")];
+      btns.forEach((b, i) => {
+        b.disabled = true;
+        if (i === item.a) b.classList.add("ok");
+        else if (i === choice) b.classList.add("no");
+      });
+      const bEl = document.getElementById("bannerBox");
+      if (bEl && lastBanner) {
+        bEl.className = `banner ${lastBanner.type}`;
+        bEl.textContent = lastBanner.text;
+        bEl.style.display = "block";
+      }
+      const nextBtn = document.getElementById("nextBtn");
+      if (nextBtn) nextBtn.disabled = false;
+    }
+
+    function nextQuestion() {
+      idx++;
+      turn = turn === 0 ? 1 : 0;
+      locked = false;
+      if (idx >= questions.length) render();
+      else startTimer();
+    }
+
+    function use5050() {
+      if (used50[turn] || locked) return;
+      used50[turn] = true;
+      const item = questions[idx];
+      const wrong = [0,1,2,3].filter(i => i !== item.a).sort(() => Math.random() - .5).slice(0, 2);
+      document.querySelectorAll(".opt").forEach((b, i) => { if (wrong.includes(i)) b.disabled = true; });
+      const jBtn = document.getElementById("jokerBtn");
+      if (jBtn) jBtn.disabled = true;
+    }
+
+    function toggleSound() {
+      soundOn = !soundOn;
+      const sBtn = document.getElementById("soundBtn");
+      if (sBtn) sBtn.textContent = soundOn ? "🔊 Ses Açık" : "🔇 Sessiz";
+    }
+
+    function diffClass(d) {
+      if (d === "Çok Kolay") return "easy";
+      if (d === "Orta") return "med";
+      return "hard";
+    }
+
+    function render() {
+      if (idx >= questions.length) {
+        clearInterval(timer);
+        setBackground(2);
+        const totalQ = questions.length;
+        const perfectTeams = [0, 1].filter(i => correctCounts[i] === totalQ);
+        const winner = scores[0] === scores[1]
+          ? "🤝 Berabere!"
+          : `🏆 Kazanan: ${scores[0] > scores[1] ? teams[0] : teams[1]}`;
+        const perfectBanner = perfectTeams.length
+          ? `<div class="banner perfect">bu bebek bek ey vallay göbelle (${perfectTeams.map(i => teams[i]).join(" & ")})</div>`
+          : "";
+        app.innerHTML = `
+          <div class="center">
+            <h1>AMIGI FUTBOLUNU SIKERIN</h1>
+            <p class="sub">${currentMode.title} • Oyun Bitti!</p>
+            <p class="q"><strong>${winner}</strong></p>
+            <div class="scoreboard" style="max-width:460px;margin:0 auto 20px;">
+              <div class="team active-0"><span>${teams[0]} (${correctCounts[0]}/${totalQ})</span><span class="team-score">${scores[0]}</span></div>
+              <div class="team active-1"><span>${teams[1]} (${correctCounts[1]}/${totalQ})</span><span class="team-score">${scores[1]}</span></div>
+            </div>
+            ${perfectBanner}
+            <div class="controls" style="justify-content:center">
+              <button class="ghost" onclick="showHome()">Mod Seçimine Dön</button>
+            </div>
+          </div>`;
+        return;
+      }
+      const item = questions[idx];
+      app.innerHTML = `
+        <div class="scoreboard">
+          <div class="team ${turn === 0 ? "active-0" : ""}">
+            <span>${turn === 0 ? "▶ " : ""}${teams[0]}</span>
+            <span class="team-score" id="score-0">${scores[0]}</span>
+          </div>
+          <div class="team ${turn === 1 ? "active-1" : ""}">
+            <span>${turn === 1 ? "▶ " : ""}${teams[1]}</span>
+            <span class="team-score" id="score-1">${scores[1]}</span>
+          </div>
+        </div>
+        <div class="top">
+          <span class="pill">${currentMode.title}</span>
+          <span class="pill ${diffClass(item.d)}">${item.d} • ${item.pts} Puan</span>
+          <span class="pill">Soru ${idx + 1}/${questions.length}</span>
+          <span class="pill" id="timer">⏱ ${left}s</span>
+        </div>
+        <div class="q">${item.q}</div>
+        <div class="opts">
+          ${item.o.map((opt, i) => `<button class="opt" onclick="reveal(${i})">${String.fromCharCode(65+i)}) ${opt}</button>`).join("")}
+        </div>
+        <div id="bannerBox" class="banner" style="display:none;"></div>
+        <div class="controls">
+          <button class="ghost" onclick="showHome()">← Modlar</button>
+          <button class="ghost" id="soundBtn" onclick="toggleSound()">${soundOn ? "🔊 Ses Açık" : "🔇 Sessiz"}</button>
+          <button class="ghost" id="jokerBtn" ${used50[turn] ? "disabled" : ""} onclick="use5050()">50/50 (${teams[turn]})</button>
+          <button class="ghost" id="nextBtn" ${locked ? "" : "disabled"} onclick="nextQuestion()">Sonraki Soru →</button>
+        </div>`;
+    }
+
+    showHome();
+  </script>
+</body>
+</html>
